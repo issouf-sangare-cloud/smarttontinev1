@@ -16,6 +16,15 @@ SmartTontine a son **propre projet Firebase**, sans lien avec HARDSOFT : ses pro
 6. `npm i -g firebase-tools`, `firebase login`, puis `firebase deploy` dans ce dossier. Adresse : `https://smarttontine-e4576.web.app`.
 7. Premier administrateur : ouvrez `https://smarttontine-e4576.web.app/?setup`, code d'installation **90FDB7A4BC** (aussi dans `firestore.rules`, ligne `setup ==`), choisissez un mot de passe. Identifiant : `admin`. Possible une seule fois ; changez ensuite le code dans les règles.
 
+## Reprendre une tontine déjà en cours
+
+Onglet **Tontines** (administrateur ou trésorier) :
+
+- **Importer / restaurer un fichier** : sauvegarde JSON de l'ancienne application SmartTontine (chiffrée ou non, mot de passe demandé) ou sauvegarde exportée depuis cette version (Rapports > Sauvegarde JSON). Un récapitulatif s'affiche avant l'import, et rien n'écrase une tontine existante (une tontine du même nom est importée sous « (importée) »).
+- **Reprendre une tontine en cours** : saisie manuelle des membres (nom;téléphone;parts), des bénéficiaires déjà passés dans l'ordre, et des membres ayant déjà payé le tour en cours.
+- Reprise depuis l'ancienne application : membres, parts, tours clôturés et bénéficiaires, tour en cours avec ses cotisations, pénalité de retard. Non repris : cycles précédents, avances (crédits), échéanciers, lettres.
+- Les tours antérieurs sans détail sont comptés comme intégralement payés dans les rapports.
+
 ## Fonctionnement
 
 - Rôles : **Administrateur** (tout), **Trésorier** (tontines, membres, cotisations, rapports), **Membre** (sa propre tontine et ses propres cotisations).
