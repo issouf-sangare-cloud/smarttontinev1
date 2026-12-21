@@ -1,0 +1,67 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+
+    function signed() { return request.auth != null; }
+    function me() { return get(/databases/$(db)/documents/users/$(request.auth.uid)).data; }
+    function live() { return signed() && exists(/databases/$(db)/documents/users/$(request.auth.uid)) && me().st == 'Actif'; }
+    function role() { return me().role; }
+    function lvl(m) { return me().rights.get(m, ''); }
+    function r(m) { return live() && lvl(m) in ['r', 'w']; }
+    function w(m) { return live() && lvl(m) == 'w'; }
+    function isAdmin() { return live() && role() == 'admin'; }
+    function staff() { return role() != 'membre'; }
+
+    match /users/{uid} {
+      allow read: if signed() && (request.auth.uid == uid || isAdmin());
+      allow create: if isAdmin()
+        || (signed() && request.auth.uid == uid
+            && request.auth.token.email == 'admin@smarttontine.app'
+            && !exists(/databases/$(db)/documents/config/init)
+            && request.resource.data.role == 'admin'
+            && request.resource.data.setup == '90FDB7A4BC');
+      allow update, delete: if isAdmin();
+    }
+    match /config/init {
+      allow create: if signed() && request.auth.token.email == 'admin@smarttontine.app'
+        && !exists(/databases/$(db)/documents/config/init);
+    }
+    match /access/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['id','name','tel','need','date','st','ts'])
+        && request.resource.data.keys().hasAll(['id','name','tel','need','date','st','ts'])
+        && request.resource.data.id == id
+        && request.resource.data.st == 'En attente'
+        && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 100
+        && request.resource.data.tel is string && request.resource.data.tel.size() >= 8 && request.resource.data.tel.size() <= 20
+        && request.resource.data.need is string && request.resource.data.need.size() >= 3 && request.resource.data.need.size() <= 500
+        && request.resource.data.date is string && request.resource.data.date.size() <= 30
+        && request.resource.data.ts is number;
+      allow read, update, delete: if isAdmin();
+    }
+    match /audit/{id} {
+      allow read: if isAdmin();
+      allow create: if live() && request.resource.data.uid == request.auth.uid;
+    }
+    // Un membre ne voit que sa tontine, ses co-membres, ses tours et ses propres cotisations
+    match /groups/{id} {
+      allow read: if r('groups') && (staff() || resource.data.id == me().grp);
+      allow create, update: if w('groups') && staff();
+      allow delete: if isAdmin();
+    }
+    match /members/{id} {
+      allow read: if r('members') && (staff() || resource.data.g == me().grp);
+      allow create, update: if w('members') && staff();
+      allow delete: if isAdmin();
+    }
+    match /rounds/{id} {
+      allow read: if r('pay') && (staff() || resource.data.g == me().grp);
+      allow create, update: if w('pay') && staff();
+      allow delete: if isAdmin();
+    }
+    match /payments/{id} {
+      allow read: if r('pay') && (staff() || resource.data.m == me().ent);
+      allow create, update: if w('pay') && staff();
+      allow delete: if isAdmin();
+    }
+  }
+}
