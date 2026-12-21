@@ -73,12 +73,23 @@ service cloud.firestore {
     // Membre : ses tontines et ses cotisations. Trésorier : les tontines qui lui sont affectées (champ gs), sinon toutes.
     match /groups/{id} {
       allow read: if r('groups') && see(resource.data.id);
-      allow create: if w('groups') && staff() && (isAdmin() || (!('gs' in me()) && perm('gc')));
+      allow create: if w('groups') && staff() && (isAdmin() || (!('gs' in me()) && perm('gc')))
+        && (isAdmin() || !request.resource.data.get('pol', {}).keys().hasAny(['gerant','resp']));
       allow update: if w('groups') && staff() && okG(resource.data.id)
         && (perm('ge') || (perm('rp') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pol'])
             && polKeys().hasOnly(['note','link'])))
-        && (perm('rp') || !polKeys().hasAny(['note','link']));
+        && (perm('rp') || !polKeys().hasAny(['note','link']))
+        // Seul l'administrateur désigne le gérant mandaté
+        && (isAdmin() || !polKeys().hasAny(['gerant','resp']));
       allow delete: if isAdmin();
+    }
+    // Signatures : seul le gérant mandaté de la tontine peut écrire
+    match /sigs/{id} {
+      allow read: if live() && see(resource.data.g);
+      allow create, update: if live() && request.resource.data.uid == request.auth.uid
+        && get(/databases/$(db)/documents/groups/$(request.resource.data.g)).data.pol.gerant == request.auth.uid;
+      // Administrateur : restauration, réinitialisation de compte, suppression
+      allow create, update, delete: if isAdmin();
     }
     match /members/{id} {
       allow read: if r('members') && see(resource.data.g);
