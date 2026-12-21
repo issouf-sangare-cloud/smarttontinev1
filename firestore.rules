@@ -66,6 +66,14 @@ service cloud.firestore {
         && request.resource.data.ts is number;
       allow read, update, delete: if isAdmin();
     }
+    // Présence : chaque utilisateur ne peut modifier que son propre statut ; seul l'administrateur consulte tous les statuts.
+    match /presence/{uid} {
+      allow read: if isAdmin() || (signed() && request.auth.uid == uid);
+      allow create, update: if live() && request.auth.uid == uid
+        && request.resource.data.uid == uid
+        && request.resource.data.keys().hasOnly(['uid','name','login','role','lastSeen','online']);
+      allow delete: if isAdmin();
+    }
     match /audit/{id} {
       allow read: if isAdmin();
       allow create: if live() && request.resource.data.uid == request.auth.uid;
