@@ -60,3 +60,9 @@ Activez App Check, changez le code d'installation, ajoutez une réinitialisation
 - **Règlement** : règlement intérieur automatique (montant, fréquence, pénalité, grâce, gérant, lieu) ou texte libre ; lettre d'engagement personnalisée par membre. Impression / PDF depuis le navigateur.
 - **Espace membre** : le membre lit sa lettre et le règlement et appuie sur « J'ai lu et j'accepte » (date enregistrée). Le suivi des acceptations est visible par le trésorier et l'administrateur.
 - Republiez les règles : `firebase deploy`.
+
+## Mise à jour : droits définis par l'administrateur
+
+- Administration > **Droits par rôle** : actions autorisées à tous les trésoriers ou à tous les membres. Bouton **Droits** sur un utilisateur : exception qui prime sur le rôle.
+- Trésorier : créer/importer une tontine, modifier une tontine (règlement, rappels), ajouter un membre et créer son accès, modifier un membre, encaisser, annuler une cotisation, gérer les tours. Membre : voir ses cotisations, accepter la lettre et le règlement.
+- Tout est autorisé par défaut. Les droits sont appliqués par `firestore.rules` (collection `config/perms` et champ `perm` de l'utilisateur) : republiez avec `firebase deploy`.

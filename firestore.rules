@@ -11,6 +11,8 @@ service cloud.firestore {
     function w(m) { return live() && lvl(m) == 'w'; }
     function isAdmin() { return live() && role() == 'admin'; }
     function staff() { return role() != 'membre'; }
+    function roleDef(k) { return exists(/databases/$(db)/documents/config/perms) ? get(/databases/$(db)/documents/config/perms).data.get(role(), {}).get(k, true) : true; }
+    function perm(k) { return role() == 'admin' || me().get('perm', {}).get(k, roleDef(k)); }
     function okG(g) { return role() == 'admin' || !('gs' in me()) || g in me().gs; }
     function mineG(g) { return g == me().get('grp', '') || g in me().get('grps', []); }
     function see(g) { return staff() ? okG(g) : mineG(g); }
@@ -23,6 +25,7 @@ service cloud.firestore {
             && request.resource.data.role == 'membre'
             && request.resource.data.st == 'Actif'
             && request.resource.data.keys().hasOnly(['id','name','login','role','ent','grp','ents','grps','st','rights'])
+            && perm('ma')
             && request.resource.data.rights == {'dashboard':'r','groups':'r','members':'r','pay':'r'}
             && okG(request.resource.data.grp)
             && exists(/databases/$(db)/documents/members/$(request.resource.data.ent))
@@ -33,9 +36,13 @@ service cloud.firestore {
             && request.resource.data.role == 'admin'
             && request.resource.data.setup == '90FDB7A4BC');
       allow update: if isAdmin()
-        || (live() && role() == 'tresorier' && w('members') && resource.data.role == 'membre'
+        || (live() && role() == 'tresorier' && w('members') && perm('ma') && resource.data.role == 'membre'
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['grps','ents']));
       allow delete: if isAdmin();
+    }
+    match /config/perms {
+      allow read: if live();
+      allow write: if isAdmin();
     }
     match /config/init {
       allow create: if signed() && request.auth.token.email == 'admin@smarttontine.app'
@@ -60,26 +67,30 @@ service cloud.firestore {
     // Membre : ses tontines et ses cotisations. Trésorier : les tontines qui lui sont affectées (champ gs), sinon toutes.
     match /groups/{id} {
       allow read: if r('groups') && see(resource.data.id);
-      allow create: if w('groups') && staff() && (isAdmin() || !('gs' in me()));
-      allow update: if w('groups') && staff() && okG(resource.data.id);
+      allow create: if w('groups') && staff() && (isAdmin() || (!('gs' in me()) && perm('gc')));
+      allow update: if w('groups') && staff() && okG(resource.data.id) && perm('ge');
       allow delete: if isAdmin();
     }
     match /members/{id} {
       allow read: if r('members') && see(resource.data.g);
-      allow create, update: if w('members') && staff() && okG(request.resource.data.g);
+      allow create: if w('members') && staff() && okG(request.resource.data.g) && (perm('ma') || perm('gc'));
+      allow update: if w('members') && staff() && okG(request.resource.data.g) && (perm('me') || perm('ma'));
       allow update: if live() && !staff()
         && (resource.data.id == me().get('ent', '') || resource.data.id in me().get('ents', []))
+        && perm('ak')
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ack']);
       allow delete: if isAdmin();
     }
     match /rounds/{id} {
       allow read: if r('pay') && see(resource.data.g);
-      allow create, update: if w('pay') && staff() && okG(request.resource.data.g);
+      allow create: if w('pay') && staff() && okG(request.resource.data.g) && (perm('rc') || perm('gc'));
+      allow update: if w('pay') && staff() && okG(request.resource.data.g) && perm('rc');
       allow delete: if isAdmin();
     }
     match /payments/{id} {
-      allow read: if r('pay') && (staff() ? okG(resource.data.g) : (resource.data.m == me().get('ent', '') || resource.data.m in me().get('ents', [])));
-      allow create, update: if w('pay') && staff() && okG(request.resource.data.g);
+      allow read: if r('pay') && (staff() ? okG(resource.data.g) : (perm('vp') && (resource.data.m == me().get('ent', '') || resource.data.m in me().get('ents', []))));
+      allow create: if w('pay') && staff() && okG(request.resource.data.g) && (perm('pc') || perm('gc'));
+      allow update: if w('pay') && staff() && okG(request.resource.data.g) && perm('pv');
       allow delete: if isAdmin();
     }
   }
