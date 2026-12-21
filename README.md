@@ -40,3 +40,23 @@ Reçus PDF/PNG avec sceau et QR, vérification de reçus, lettres de règlement,
 ## Avant l'ouverture au public
 
 Activez App Check, changez le code d'installation, ajoutez une réinitialisation de mot de passe (Cloud Function).
+
+## Mise à jour : accès membres automatiques et suppression de tontine
+
+- **Ajout d'un membre** : un compte d'accès (espace membre) est créé en même temps. L'identifiant est le numéro de téléphone (sinon le nom), le mot de passe provisoire s'affiche une seule fois avec un bouton WhatsApp. Pour un membre existant ou importé : bouton **Créer l'accès** dans l'onglet Membres.
+- **Suppression d'une tontine** (administrateur uniquement) : onglet Tontines > Supprimer, avec saisie du nom pour confirmer. Efface membres, tours, cotisations et accès liés. Un identifiant supprimé reste réservé dans Firebase Authentication (suppression complète possible depuis la console).
+- Les règles Firestore autorisent désormais le trésorier à créer des comptes de rôle **Membre** uniquement. Republiez avec `firebase deploy`.
+
+## Mise à jour : plusieurs tontines indépendantes
+
+- **Tableau de bord global** : avec 2 tontines ou plus, la carte « Toutes les tontines » montre pour chacune le tour, le collecté, les retards et un bouton Ouvrir.
+- **Trésorier par tontine** : Administration > bouton **Tontines** sur un trésorier. Sans restriction il gère toutes les tontines ; limité, il ne voit et ne modifie que celles cochées et ne peut pas en créer. Appliqué côté serveur (`firestore.rules`, champ `gs`).
+- **Membre dans plusieurs tontines** : si un membre ajouté a le même téléphone qu'un membre déjà doté d'un accès dans une autre tontine, la nouvelle tontine est liée à son compte existant (même identifiant et mot de passe). Il passe de l'une à l'autre avec le sélecteur de l'en-tête. La suppression d'une tontine retire seulement ce lien si le compte sert encore ailleurs.
+- Republiez les règles : `firebase deploy`.
+
+## Mise à jour : rappels, lettre d'engagement et règlement intérieur
+
+- **Rappels** (administrateur et trésorier) : date limite du tour modifiable, message complémentaire et lien du groupe WhatsApp enregistrés, rappel de groupe (date limite + liste des membres ayant déjà cotisé, sans citer les cotisations en attente), rappel individuel WhatsApp avec le montant restant et la pénalité éventuelle.
+- **Règlement** : règlement intérieur automatique (montant, fréquence, pénalité, grâce, gérant, lieu) ou texte libre ; lettre d'engagement personnalisée par membre. Impression / PDF depuis le navigateur.
+- **Espace membre** : le membre lit sa lettre et le règlement et appuie sur « J'ai lu et j'accepte » (date enregistrée). Le suivi des acceptations est visible par le trésorier et l'administrateur.
+- Republiez les règles : `firebase deploy`.

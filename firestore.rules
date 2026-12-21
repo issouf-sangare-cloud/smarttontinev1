@@ -11,16 +11,31 @@ service cloud.firestore {
     function w(m) { return live() && lvl(m) == 'w'; }
     function isAdmin() { return live() && role() == 'admin'; }
     function staff() { return role() != 'membre'; }
+    function okG(g) { return role() == 'admin' || !('gs' in me()) || g in me().gs; }
+    function mineG(g) { return g == me().get('grp', '') || g in me().get('grps', []); }
+    function see(g) { return staff() ? okG(g) : mineG(g); }
 
     match /users/{uid} {
       allow read: if signed() && (request.auth.uid == uid || isAdmin());
       allow create: if isAdmin()
+        || (live() && role() == 'tresorier' && w('members')
+            && request.resource.data.id == uid
+            && request.resource.data.role == 'membre'
+            && request.resource.data.st == 'Actif'
+            && request.resource.data.keys().hasOnly(['id','name','login','role','ent','grp','ents','grps','st','rights'])
+            && request.resource.data.rights == {'dashboard':'r','groups':'r','members':'r','pay':'r'}
+            && okG(request.resource.data.grp)
+            && exists(/databases/$(db)/documents/members/$(request.resource.data.ent))
+            && get(/databases/$(db)/documents/members/$(request.resource.data.ent)).data.g == request.resource.data.grp)
         || (signed() && request.auth.uid == uid
             && request.auth.token.email == 'admin@smarttontine.app'
             && !exists(/databases/$(db)/documents/config/init)
             && request.resource.data.role == 'admin'
             && request.resource.data.setup == '90FDB7A4BC');
-      allow update, delete: if isAdmin();
+      allow update: if isAdmin()
+        || (live() && role() == 'tresorier' && w('members') && resource.data.role == 'membre'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['grps','ents']));
+      allow delete: if isAdmin();
     }
     match /config/init {
       allow create: if signed() && request.auth.token.email == 'admin@smarttontine.app'
@@ -42,25 +57,29 @@ service cloud.firestore {
       allow read: if isAdmin();
       allow create: if live() && request.resource.data.uid == request.auth.uid;
     }
-    // Un membre ne voit que sa tontine, ses co-membres, ses tours et ses propres cotisations
+    // Membre : ses tontines et ses cotisations. Trésorier : les tontines qui lui sont affectées (champ gs), sinon toutes.
     match /groups/{id} {
-      allow read: if r('groups') && (staff() || resource.data.id == me().grp);
-      allow create, update: if w('groups') && staff();
+      allow read: if r('groups') && see(resource.data.id);
+      allow create: if w('groups') && staff() && (isAdmin() || !('gs' in me()));
+      allow update: if w('groups') && staff() && okG(resource.data.id);
       allow delete: if isAdmin();
     }
     match /members/{id} {
-      allow read: if r('members') && (staff() || resource.data.g == me().grp);
-      allow create, update: if w('members') && staff();
+      allow read: if r('members') && see(resource.data.g);
+      allow create, update: if w('members') && staff() && okG(request.resource.data.g);
+      allow update: if live() && !staff()
+        && (resource.data.id == me().get('ent', '') || resource.data.id in me().get('ents', []))
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ack']);
       allow delete: if isAdmin();
     }
     match /rounds/{id} {
-      allow read: if r('pay') && (staff() || resource.data.g == me().grp);
-      allow create, update: if w('pay') && staff();
+      allow read: if r('pay') && see(resource.data.g);
+      allow create, update: if w('pay') && staff() && okG(request.resource.data.g);
       allow delete: if isAdmin();
     }
     match /payments/{id} {
-      allow read: if r('pay') && (staff() || resource.data.m == me().ent);
-      allow create, update: if w('pay') && staff();
+      allow read: if r('pay') && (staff() ? okG(resource.data.g) : (resource.data.m == me().get('ent', '') || resource.data.m in me().get('ents', [])));
+      allow create, update: if w('pay') && staff() && okG(request.resource.data.g);
       allow delete: if isAdmin();
     }
   }
