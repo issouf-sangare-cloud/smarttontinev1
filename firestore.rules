@@ -13,6 +13,7 @@ service cloud.firestore {
     function staff() { return role() != 'membre'; }
     function roleDef(k) { return exists(/databases/$(db)/documents/config/perms) ? get(/databases/$(db)/documents/config/perms).data.get(role(), {}).get(k, true) : true; }
     function perm(k) { return role() == 'admin' || me().get('perm', {}).get(k, roleDef(k)); }
+    function polKeys() { return request.resource.data.get('pol', {}).diff(resource.data.get('pol', {})).affectedKeys(); }
     function okG(g) { return role() == 'admin' || !('gs' in me()) || g in me().gs; }
     function mineG(g) { return g == me().get('grp', '') || g in me().get('grps', []); }
     function see(g) { return staff() ? okG(g) : mineG(g); }
@@ -39,6 +40,11 @@ service cloud.firestore {
         || (live() && role() == 'tresorier' && w('members') && perm('ma') && resource.data.role == 'membre'
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['grps','ents']));
       allow delete: if isAdmin();
+    }
+    // Version de l'adresse technique d'un identifiant (lue avant connexion)
+    match /alias/{login} {
+      allow get: if true;
+      allow create, update: if isAdmin();
     }
     match /config/perms {
       allow read: if live();
@@ -68,7 +74,10 @@ service cloud.firestore {
     match /groups/{id} {
       allow read: if r('groups') && see(resource.data.id);
       allow create: if w('groups') && staff() && (isAdmin() || (!('gs' in me()) && perm('gc')));
-      allow update: if w('groups') && staff() && okG(resource.data.id) && perm('ge');
+      allow update: if w('groups') && staff() && okG(resource.data.id)
+        && (perm('ge') || (perm('rp') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pol'])
+            && polKeys().hasOnly(['note','link'])))
+        && (perm('rp') || !polKeys().hasAny(['note','link']));
       allow delete: if isAdmin();
     }
     match /members/{id} {
