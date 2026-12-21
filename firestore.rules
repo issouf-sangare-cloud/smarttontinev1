@@ -94,6 +94,9 @@ service cloud.firestore {
       allow read: if r('pay') && see(resource.data.g);
       allow create: if w('pay') && staff() && okG(request.resource.data.g) && (perm('rc') || perm('gc'));
       allow update: if w('pay') && staff() && okG(request.resource.data.g) && perm('rc');
+      // Résumé anonyme du tour, affiché aux membres
+      allow update: if w('pay') && staff() && okG(resource.data.g) && (perm('pc') || perm('pv') || perm('gc'))
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stat']);
       allow delete: if isAdmin();
     }
     match /payments/{id} {
